@@ -1,0 +1,44 @@
+#!/bin/sh
+#
+# Pre-push hook for B2B-Revamp-UI
+# This hook runs before pushing to ensure build passes
+#
+
+echo "🚀 Running pre-push checks..."
+
+# Change to frontend directory
+cd frontend
+
+# Check if we're on main branch
+current_branch=$(git rev-parse --abbrev-ref HEAD)
+if [ "$current_branch" = "main" ]; then
+    echo "🔒 Pushing to main branch - running full build verification"
+    
+    # Run a production build
+    echo "🏗️  Running production build..."
+    if ! npm run build; then
+        echo "❌ Production build failed. Cannot push to main."
+        exit 1
+    fi
+    
+    # Run security audit
+    echo "🛡️  Running security audit..."
+    if ! npm audit --audit-level high; then
+        echo "⚠️  Security audit found high/critical vulnerabilities"
+        echo "   Consider fixing before pushing to main"
+    fi
+fi
+
+# For feature branches, run lighter checks
+if [ "$current_branch" != "main" ]; then
+    echo "🌿 Feature branch detected - running basic checks"
+    
+    # Just verify that the code compiles
+    echo "🔍 Verifying TypeScript compilation..."
+    if ! npx tsc --noEmit; then
+        echo "❌ TypeScript compilation failed. Fix type errors before pushing."
+        exit 1
+    fi
+fi
+
+echo "✅ Pre-push checks passed!"

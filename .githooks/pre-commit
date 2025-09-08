@@ -1,0 +1,70 @@
+#!/bin/sh
+#
+# Pre-commit hook for B2B-Revamp-UI
+# This hook runs before each commit to ensure code quality
+#
+
+echo "🔍 Running pre-commit checks..."
+
+# Change to frontend directory
+cd frontend
+
+# Check if package.json exists
+if [ ! -f "package.json" ]; then
+    echo "❌ package.json not found in frontend directory"
+    exit 1
+fi
+
+# Install dependencies if node_modules doesn't exist
+if [ ! -d "node_modules" ]; then
+    echo "📦 Installing dependencies..."
+    npm ci
+fi
+
+# Run linting
+echo "🔧 Running ESLint..."
+if ! npm run lint; then
+    echo "❌ ESLint failed. Please fix the issues before committing."
+    exit 1
+fi
+
+# Run TypeScript type checking
+echo "🔍 Running TypeScript type check..."
+if ! npx tsc --noEmit; then
+    echo "❌ TypeScript type checking failed. Please fix the type errors before committing."
+    exit 1
+fi
+
+# Run tests if test script exists in package.json
+if grep -q '"test"' package.json; then
+    echo "🧪 Running tests..."
+    if ! npm run test; then
+        echo "❌ Tests failed. Please fix the failing tests before committing."
+        exit 1
+    fi
+else
+    echo "ℹ️  No test script found in package.json - skipping tests"
+fi
+
+# Check for TODO/FIXME comments in staged files
+echo "📝 Checking for TODO/FIXME comments..."
+staged_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx|js|jsx)$' | grep -v '.github/' | grep -v '.githooks/' || true)
+if [ -n "$staged_files" ]; then
+    todo_count=$(git diff --cached -- $staged_files | grep -E '^\+.*\b(TODO|FIXME|XXX|HACK)\b' | wc -l)
+    if [ "$todo_count" -gt 0 ]; then
+        echo "⚠️  Warning: Found $todo_count new TODO/FIXME comments in staged source files"
+        echo "   Consider addressing these before committing or create GitHub issues for tracking"
+        git diff --cached -- $staged_files | grep -E '^\+.*\b(TODO|FIXME|XXX|HACK)\b' | head -5
+    fi
+fi
+
+# Check for console.log statements in staged files
+if [ -n "$staged_files" ]; then
+    console_count=$(git diff --cached | grep -E '^\+.*console\.(log|debug|info|warn|error)' | wc -l)
+    if [ "$console_count" -gt 0 ]; then
+        echo "⚠️  Warning: Found $console_count new console statements in staged files"
+        echo "   Consider removing or replacing with proper logging before committing"
+    fi
+fi
+
+echo "✅ Pre-commit checks passed!"

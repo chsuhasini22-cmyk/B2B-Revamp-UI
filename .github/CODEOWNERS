@@ -1,0 +1,38 @@
+# Code Owners
+# Global owners
+* @arjun
+
+# Frontend specific
+/frontend/ @arjun
+
+# TypeScript configuration
+*.ts @arjun
+*.tsx @arjun
+tsconfig.json @arjun
+
+# React components
+/frontend/src/components/ @arjun
+
+# Redux store
+/frontend/src/store/ @arjun
+
+# API layer
+/frontend/src/api/ @arjun
+
+# Permission system
+/frontend/src/components/Permission/ @arjun
+/frontend/src/utils/permissions.ts @arjun
+/frontend/src/hooks/usePermissions.ts @arjun
+
+# CI/CD workflows
+/.github/ @arjun
+
+# Security configurations
+.eslintrc.security.json @arjun
+/frontend/.eslintrc.security.json @arjun
+
+# Package management
+package.json @arjun
+package-lock.json @arjun
+/frontend/package.json @arjun
+/frontend/package-lock.json @arjun

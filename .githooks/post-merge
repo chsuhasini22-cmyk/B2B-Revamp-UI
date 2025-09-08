@@ -1,0 +1,31 @@
+#!/bin/sh
+#
+# Post-merge hook for B2B-Revamp-UI
+# This hook runs after a successful merge
+#
+
+echo "🔄 Post-merge actions..."
+
+# Change to frontend directory
+cd frontend
+
+# Check if package.json was modified in the merge
+if git diff HEAD@{1} --name-only | grep -q "frontend/package.json"; then
+    echo "📦 package.json was updated - installing dependencies..."
+    npm ci
+    echo "✅ Dependencies updated!"
+fi
+
+# Check if we're on main branch after merge
+current_branch=$(git rev-parse --abbrev-ref HEAD)
+if [ "$current_branch" = "main" ]; then
+    echo "🌟 Merged to main branch"
+    
+    # Remind about deployment
+    echo "💡 Don't forget to:"
+    echo "   • Verify the build works: npm run build"
+    echo "   • Check CI/CD pipeline status"
+    echo "   • Monitor deployment if auto-deploy is enabled"
+fi
+
+echo "✅ Post-merge actions completed!"

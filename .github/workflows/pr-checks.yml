@@ -1,0 +1,131 @@
+name: Pull Request Checks
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened]
+
+env:
+  NODE_VERSION: '18'
+  FRONTEND_DIR: './frontend'
+
+jobs:
+  # Quick validation for PRs
+  pr-validation:
+    name: PR Validation
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: npm ci
+
+      - name: Run lint on changed files only
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          git diff --name-only origin/${{ github.base_ref }}...HEAD -- . | grep -E '\.(ts|tsx|js|jsx)$' | xargs npx eslint || true
+
+      - name: Check for TODO/FIXME comments
+        run: |
+          # Check for TODO/FIXME comments in source code only, excluding CI/CD and hook files
+          CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- . | grep -E '\.(ts|tsx|js|jsx)$' | grep -v '.github/' | grep -v '.githooks/' || true)
+          if [ -n "$CHANGED_FILES" ]; then
+            TODO_LINES=$(git diff origin/${{ github.base_ref }}...HEAD -- $CHANGED_FILES | grep -E '^\+.*\b(TODO|FIXME|XXX|HACK)\b' || true)
+            if [ -n "$TODO_LINES" ]; then
+              echo "⚠️ Found TODO/FIXME comments in source code changes:"
+              echo "$TODO_LINES"
+              echo ""
+              echo "Please address these comments before merging, or add them as GitHub issues for tracking."
+              exit 1
+            fi
+          fi
+          echo "✅ No TODO/FIXME comments found in source code changes"
+
+
+  # Code quality checks
+  code-quality:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: npm ci
+
+      - name: Run TypeScript strict check
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: npx tsc --noEmit --strict
+
+      - name: Check for unused dependencies
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          npx depcheck --ignores="@types/*,eslint-config-*" || true
+
+      - name: Check for duplicate dependencies
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          npx npm-check-duplicates || true
+
+  # Accessibility checks
+  accessibility:
+    name: Accessibility Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: npm ci
+
+      - name: Build application
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: npm run build
+
+      - name: Start application
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          npm start &
+          sleep 15
+        env:
+          PORT: 3000
+
+      - name: Run Pa11y accessibility check
+        run: |
+          npm install -g pa11y
+          pa11y http://localhost:3000 --standard WCAG2AA --reporter json > accessibility-report.json || true
+          
+          if [ -s accessibility-report.json ]; then
+            echo "Accessibility issues found:"
+            cat accessibility-report.json
+          fi
